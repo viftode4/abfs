@@ -17,6 +17,7 @@ package breakerrgroup
 import (
 	"runtime"
 	"sync"
+	"sync/atomic"
 
 	"golang.org/x/sync/errgroup"
 )
@@ -27,7 +28,7 @@ type BreakGroup struct {
 	group    *errgroup.Group
 	errOnce  sync.Once
 	err      error
-	hasError bool
+	hasError atomic.Bool
 }
 
 func New() *BreakGroup {
@@ -43,14 +44,14 @@ func (g *BreakGroup) SetLimit(n int) {
 func (g *BreakGroup) Go(f func() error) {
 	g.group.Go(
 		func() error {
-			if g.hasError {
+			if g.hasError.Load() {
 				return g.err
 			}
 			err := f()
 			if err != nil {
 				g.errOnce.Do(func() {
 					g.err = err
-					g.hasError = true
+					g.hasError.Store(true)
 				})
 			}
 			return err
